@@ -1,0 +1,16 @@
+{
+  "name": "yakuzaclient-voice-server",
+  "version": "1.0.0",
+  "description": "Relay ligero de chat de voz por proximidad para YakuzaClient",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
