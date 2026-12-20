@@ -22,7 +22,7 @@ const near = (a, b) => a.server && a.server === b.server && a.dim === b.dim &&
   (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 <= RANGE * RANGE;
 
 wss.on('connection', (ws) => {
-  const c = { ws, uuid: null, uuidBytes: null, name: '', server: null, dim: '', x: 0, y: 0, z: 0, alive: true, count: 0, window: Date.now() };
+  const c = { ws, uuid: null, uuidBytes: null, name: '', v: 1, music: '', server: null, dim: '', x: 0, y: 0, z: 0, alive: true, count: 0, window: Date.now() };
   clients.add(c);
   ws.on('pong', () => { c.alive = true; });
 
@@ -34,7 +34,10 @@ wss.on('connection', (ws) => {
         c.uuid = m.uuid.toLowerCase();
         c.uuidBytes = Buffer.from(c.uuid.replace(/-/g, ''), 'hex');
         c.name = String(m.name || '').slice(0, 16);
+        c.v = Number(m.v) || 1;
         for (const o of clients) if (o !== c && o.uuid === c.uuid) o.ws.terminate(); // sesión duplicada
+      } else if (m.t === 'music' && c.uuid) { // canción compartida ("" = nada)
+        c.music = typeof m.s === 'string' ? m.s.replace(/[\u0000-\u001f]/g, ' ').slice(0, 96) : '';
       } else if (m.t === 'pos' && c.uuid) {
         c.server = typeof m.s === 'string' ? m.s.slice(0, 128) : null;
         c.dim = typeof m.d === 'string' ? m.d.slice(0, 64) : '';
@@ -64,9 +67,10 @@ wss.on('connection', (ws) => {
 setInterval(() => {
   for (const c of clients) {
     if (!c.uuid || c.ws.readyState !== 1) continue;
-    const ids = [];
-    for (const o of clients) if (o !== c && o.uuid && near(c, o)) ids.push(o.uuid);
+    const ids = [], music = {};
+    for (const o of clients) if (o !== c && o.uuid && near(c, o)) { ids.push(o.uuid); if (o.music) music[o.uuid] = o.music; }
     c.ws.send(JSON.stringify({ t: 'peers', ids }));
+    if (c.v >= 2) c.ws.send(JSON.stringify({ t: 'music', m: music })); // solo clientes nuevos: los v1 no lo entienden
   }
 }, 1000);
 
